@@ -1,0 +1,9 @@
+# Secret API key - never upload
+.env
+
+# Virtual environment - too big, anyone can recreate it
+venv/
+
+# Python cache files
+__pycache__/
+*.pyc
