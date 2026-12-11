@@ -21,7 +21,8 @@ prompt = ChatPromptTemplate.from_messages([
      "real lyrics. Return only the lyrics."),
     ("human",
      "Write an 8-bar rap verse about: {topic}\n"
-     "Vibe: {vibe}")
+     "Vibe: {vibe}\n"
+     "my_bars: My own bars to continue from: {my_bars}")
 ])
 
 # Chain: fill the template, then send it to Claude
@@ -46,15 +47,20 @@ while True:
     if topic.lower() == "quit":
         print("Peace out! ✌️")
         break
-
+    
     if not topic:  # NEW: empty topic = no API call
         print("Please type a topic first (or 'quit' to exit).\n")  # NEW
         continue  # NEW: jump back to the start of the loop
-
+    
+    if not any(ch.isalpha() for ch in topic):
+        print("Please use some words in your topic, not just numbers or symbols")
+        continue
     vibe = input("Vibe (e.g. motivational, savage, chill): ").strip() or "confident"
 
+    my_bars = input("Your own bars (optional, press enter to skip): ").strip() or "none"
+        
     print("\n✍️  Writing...\n")
-    response = chain.invoke({"topic": topic, "vibe": vibe})
+    response = chain.invoke({"topic": topic, "vibe": vibe , "my_bars": my_bars})
 
     print(get_text(response))
 
