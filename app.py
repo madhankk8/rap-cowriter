@@ -1,31 +1,35 @@
 import os
+import streamlit as st
 from dotenv import load_dotenv
 from langchain_anthropic import ChatAnthropic
 from langchain_core.prompts import ChatPromptTemplate
 
-# Load the API key from the .env file
+# ---------- Setup ----------
 load_dotenv()
 
-if not os.getenv("ANTHROPIC_API_KEY"):
-    raise SystemExit("API key not found. Check your .env file.")
+st.set_page_config(page_title="Rap Lyric Co-Writer", page_icon="🎤")
 
-# Connect to Claude (2000 tokens = room for thinking + a full verse)
+if not os.getenv("ANTHROPIC_API_KEY"):
+    st.error("API key not found. Check your .env file.")
+    st.stop()
+
 llm = ChatAnthropic(model="claude-haiku-5-5", max_tokens=2000)
 
-# The prompt template: fixed instructions + {slots} for your input
 prompt = ChatPromptTemplate.from_messages([
     ("system",
      "You are a rap lyric co-writer. Take inspiration from the Indian rapper "
      "KR$NA's style: sharp wordplay, multi-syllable rhymes, confident punchlines "
      "and fast flow. Always write clean, original lyrics and never copy or quote "
-     "real lyrics. Return only the lyrics."),
+     "real lyrics. Write one bar per line. Return only the lyrics: no title, "
+     "no labels, no markdown."),
     ("human",
-     "Write an 8-bar rap verse about: {topic}\n"
+     "Write a {bars}-bar rap verse about: {topic}\n"
      "Vibe: {vibe}\n"
-     "my_bars: My own bars to continue from: {my_bars}")
+     "Intensity: {intensity}\n"
+     "Language: {language}\n"
+     "{my_bars_instruction}")
 ])
 
-# Chain: fill the template, then send it to Claude
 chain = prompt | llm
 
 
@@ -40,31 +44,60 @@ def get_text(response):
     )
 
 
-print("🎤 Rap Lyric Co-Writer (type 'quit' to exit)\n")
+# ---------- Sidebar controls ----------
+st.sidebar.header("🎛️ Controls")
 
-while True:
-    topic = input("Topic: ").strip()
-    if topic.lower() == "quit":
-        print("Peace out! ✌️")
-        break
-    
-    if not topic:  # NEW: empty topic = no API call
-        print("Please type a topic first (or 'quit' to exit).\n")  # NEW
-        continue  # NEW: jump back to the start of the loop
-    
-    if not any(ch.isalpha() for ch in topic):
-        print("Please use some words in your topic, not just numbers or symbols")
-        continue
-    vibe = input("Vibe (e.g. motivational, savage, chill): ").strip() or "confident"
+bars = st.sidebar.select_slider("Number of bars", options=[4, 8, 12, 16], value=8)
 
-    my_bars = input("Your own bars (optional, press enter to skip): ").strip() or "none"
-        
-    print("\n✍️  Writing...\n")
-    response = chain.invoke({"topic": topic, "vibe": vibe , "my_bars": my_bars})
+intensity = st.sidebar.radio(
+    "Intensity",
+    ["Light", "Hard", "Savage"],
+    index=1,
+)
 
-    print(get_text(response))
+language = st.sidebar.selectbox(
+    "Language",
+    ["English", "Tamil-English mix", "Hindi-English mix"],
+)
 
-    if response.response_metadata.get("stop_reason") == "max_tokens":
-        print("\n⚠️  The verse was cut off. Try raising max_tokens.")
+# ---------- Main page ----------
+st.title("🎤 Rap Lyric Co-Writer")
+st.caption(f"Give me a topic and a vibe, and I'll drop {bars} bars.")
 
-    print("\n" + "-" * 40 + "\n")
+topic = st.text_input("Topic", placeholder="e.g. proving the haters wrong")
+vibe = st.selectbox("Vibe", ["confident", "motivational", "savage", "chill"])
+my_bars = st.text_area("Your own bars (optional)", placeholder="Drop a few lines to continue from...")
+
+if st.button("✍️ Write bars", type="primary"):
+    topic = topic.strip()
+    my_bars = my_bars.strip()
+
+    if not topic:
+        st.warning("Please type a topic first.")
+    elif not any(ch.isalpha() for ch in topic):
+        st.warning("Please use some words in your topic, not just numbers or symbols.")
+    else:
+        # NEW: a clear instruction instead of sending the word "none"
+        if my_bars:
+            my_bars_instruction = (
+                f"Continue from these bars of mine (don't repeat them, "
+                f"write {bars} new bars that follow on):\n{my_bars}"
+            )
+        else:
+            my_bars_instruction = "Start fresh."
+
+        with st.spinner("Writing..."):
+            response = chain.invoke({
+                "topic": topic,
+                "vibe": vibe,
+                "bars": bars,
+                "intensity": intensity,
+                "language": language,
+                "my_bars_instruction": my_bars_instruction,
+            })
+
+        st.subheader("Your verse")
+        st.text(get_text(response))
+
+        if response.response_metadata.get("stop_reason") == "max_tokens":
+            st.warning("The verse was cut off. Try raising max_tokens.")
