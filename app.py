@@ -1,3 +1,4 @@
+import io
 import os
 import streamlit as st
 from dotenv import load_dotenv
@@ -44,6 +45,20 @@ def get_text(response):
     )
 
 
+# ---------- Voice: speech-to-text (NEW) ----------
+@st.cache_resource  # load the model once, not on every click
+def load_whisper():
+    from faster_whisper import WhisperModel
+    return WhisperModel("base", device="cpu", compute_type="int8")
+
+
+@st.cache_data  # same recording = reuse the text, don't transcribe again
+def transcribe(audio_bytes):
+    model = load_whisper()
+    segments, _info = model.transcribe(io.BytesIO(audio_bytes))
+    return " ".join(segment.text.strip() for segment in segments).strip()
+
+
 # ---------- Sidebar controls ----------
 st.sidebar.header("🎛️ Controls")
 
@@ -62,22 +77,35 @@ language = st.sidebar.selectbox(
 
 # ---------- Main page ----------
 st.title("🎤 Rap Lyric Co-Writer")
-st.caption(f"Give me a topic and a vibe, and I'll drop {bars} bars.")
+st.caption(f"Type or say a topic, and I'll drop {bars} bars.")
 
 topic = st.text_input("Topic", placeholder="e.g. proving the haters wrong")
+
+# NEW: mic recorder
+voice = st.audio_input("🎙️ Or say your topic")
+
+spoken_topic = ""
+if voice:
+    with st.spinner("Listening..."):
+        spoken_topic = transcribe(voice.getvalue())
+    if spoken_topic:
+        st.info(f"🗣️ Heard: {spoken_topic}")
+    else:
+        st.warning("Couldn't catch that. Try recording again a bit louder.")
+
 vibe = st.selectbox("Vibe", ["confident", "motivational", "savage", "chill"])
 my_bars = st.text_area("Your own bars (optional)", placeholder="Drop a few lines to continue from...")
 
 if st.button("✍️ Write bars", type="primary"):
-    topic = topic.strip()
+    # NEW: typed topic wins; if the box is empty, use the spoken one
+    topic = topic.strip() or spoken_topic
     my_bars = my_bars.strip()
 
     if not topic:
-        st.warning("Please type a topic first.")
+        st.warning("Please type or say a topic first.")
     elif not any(ch.isalpha() for ch in topic):
         st.warning("Please use some words in your topic, not just numbers or symbols.")
     else:
-        # NEW: a clear instruction instead of sending the word "none"
         if my_bars:
             my_bars_instruction = (
                 f"Continue from these bars of mine (don't repeat them, "
