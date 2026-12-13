@@ -55,7 +55,7 @@ def load_whisper():
 @st.cache_data  # same recording = reuse the text, don't transcribe again
 def transcribe(audio_bytes):
     model = load_whisper()
-    segments, _info = model.transcribe(io.BytesIO(audio_bytes))
+    segments, _info = model.transcribe(io.BytesIO(audio_bytes), language="en")
     return " ".join(segment.text.strip() for segment in segments).strip()
 
 
