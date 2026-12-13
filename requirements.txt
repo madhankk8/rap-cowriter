@@ -1,0 +1,5 @@
+streamlit
+langchain-anthropic
+langchain-core
+python-dotenv
+faster-whisper
