@@ -14,7 +14,7 @@ if not os.getenv("ANTHROPIC_API_KEY"):
     st.error("API key not found. Check your .env file.")
     st.stop()
 
-llm = ChatAnthropic(model="claude-haiku-5-5", max_tokens=2000)
+llm = ChatAnthropic(model="claude-haiku-5-5", max_tokens=4000)
 
 prompt = ChatPromptTemplate.from_messages([
     ("system",
@@ -45,7 +45,7 @@ def get_text(response):
     )
 
 
-# ---------- Voice: speech-to-text (NEW) ----------
+# ---------- Voice: speech-to-text ----------
 @st.cache_resource  # load the model once, not on every click
 def load_whisper():
     from faster_whisper import WhisperModel
@@ -70,10 +70,21 @@ intensity = st.sidebar.radio(
     index=1,
 )
 
-language = st.sidebar.selectbox(
-    "Language",
-    ["English", "Tamil-English mix", "Hindi-English mix"],
-)
+LANGUAGE_RULES = {
+    "English": "Write fully in English.",
+    "Tamil-English mix": (
+        "Mix Tamil and English roughly 50/50, like Tanglish rap. "
+        "Use full English phrases in most lines, not just single English words. "
+        "Write Tamil words in English letters."
+    ),
+    "Hindi-English mix": (
+        "Mix Hindi and English roughly 50/50, like Hinglish rap. "
+        "Use full English phrases in most lines, not just single English words. "
+        "Write Hindi words in English letters."
+    ),
+}
+
+language = st.sidebar.selectbox("Language", list(LANGUAGE_RULES.keys()))
 
 # ---------- Main page ----------
 st.title("🎤 Rap Lyric Co-Writer")
@@ -120,7 +131,7 @@ if st.button("✍️ Write bars", type="primary"):
                 "vibe": vibe,
                 "bars": bars,
                 "intensity": intensity,
-                "language": language,
+                "language": LANGUAGE_RULES[language],
                 "my_bars_instruction": my_bars_instruction,
             })
 
